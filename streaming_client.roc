@@ -1,7 +1,7 @@
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.4/FkSHBRfa7RTGSmmh2MYSk8NZZgoSVxiLMqx7GfWkR9Hx.tar.zst",
-	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.1/xuTYaqfCse5YprVM7Qde22gJu1xxPQzc4cafU2RqWKd.tar.zst",
+	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.6/BiMbsGRPyim8WhDfyiwhmDGxt4kqisY8x1ZwDC5eb7Po.tar.zst",
+	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.2/H3zPcuEuUGsWkupAC8TcgsGpYVrYeVePmVXrppoirBiG.tar.zst",
 }
 
 # Demonstrates `SkirRpc.StreamingRpcClient` against `standalone_server.roc`
@@ -73,7 +73,7 @@ main! = |_args| {
 	}
 	Stdout.line!("Unary GetUser: ${Str.inspect(got.value)}")?
 
-	# 3. Typed error detail (InvalidUserDetail)
+	# 3. Error detail (InvalidUserDetail JSON in RpcError.detail)
 	invalid_user = UserSkir.User.partial({ user_id: 0, name: "Invalid" })
 	match client.invoke_unary!(
 		send!,
@@ -84,10 +84,12 @@ main! = |_args| {
 		Ok(_) => Stdout.line!("Unexpected success for invalid user")?
 		Err(err) => {
 			Stdout.line!("Caught expected RpcError: ${err.message}")?
-			match err.get_detail(ServiceSkir.InvalidUserDetail.serializer()) {
-				Some(detail) =>
-					Stdout.line!("  Typed detail -> field=${detail.field}, reason=${detail.reason}")?
-				None => Stdout.line!("  (no typed detail)")?
+			if !Str.is_empty(err.detail) {
+				match ServiceSkir.InvalidUserDetail.serializer().from_json(err.detail) {
+					Ok(detail) =>
+						Stdout.line!("  Detail -> field=${detail.field}, reason=${detail.reason}")?
+					Err(_) => Stdout.line!("  (invalid detail)")?
+				}
 			}
 		}
 	}

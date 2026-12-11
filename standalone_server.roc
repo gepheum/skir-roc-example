@@ -1,15 +1,15 @@
 app [Context, program] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-webserver/releases/download/0.22.0/BM2BUXA8mwbcoKPUfRV8cLtsUdnsSBPwjNLPRUJQAQ7Q.tar.zst",
-	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.4/FkSHBRfa7RTGSmmh2MYSk8NZZgoSVxiLMqx7GfWkR9Hx.tar.zst",
-	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.1/xuTYaqfCse5YprVM7Qde22gJu1xxPQzc4cafU2RqWKd.tar.zst",
+	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.6/BiMbsGRPyim8WhDfyiwhmDGxt4kqisY8x1ZwDC5eb7Po.tar.zst",
+	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.2/H3zPcuEuUGsWkupAC8TcgsGpYVrYeVePmVXrppoirBiG.tar.zst",
 }
 
 # Standalone SkirRPC `RpcServer` (`skir-roc-rpc`) served via `basic-webserver`
 # on http://127.0.0.1:8787/myapi.
 #
 # Supports all 4 RPC modes (Unary, Response-Streaming, Request-Streaming,
-# Bidi-Streaming), typed error details (`InvalidUserDetail`), built-in health
+# Bidi-Streaming), error details (`InvalidUserDetail`), built-in health
 # checks (`/myapi/healthz?service=users`, `skir.health.Check`, `skir.health.Watch`),
 # `?list`, `?studio`, and HTTP/1.1 `SimpleRpcClient` interop.
 #
@@ -65,7 +65,7 @@ build_rpc_server = ||
 					Skir.Headers.empty.set("x-served-by", "roc-rpc-server"),
 				)),
 		)
-		# 2. Unary: AddUser (with typed InvalidUserDetail validation error)
+		# 2. Unary: AddUser (with InvalidUserDetail JSON in RpcError.detail)
 		.add_unary_method(
 			ServiceSkir.add_user,
 			|req, _ctx|
@@ -73,22 +73,24 @@ build_rpc_server = ||
 					Err(
 						Skir.RpcError.new(InvalidArgument, "user_id must be positive")
 							.with_detail(
-								ServiceSkir.InvalidUserDetail.serializer(),
-								ServiceSkir.InvalidUserDetail.new({
-									field: "user_id",
-									reason: "must be greater than 0",
-								}),
+								ServiceSkir.InvalidUserDetail.serializer().to_dense_json(
+									ServiceSkir.InvalidUserDetail.new({
+										field: "user_id",
+										reason: "must be greater than 0",
+									}),
+								),
 							),
 					)
 				} else if Str.is_empty(req.user.name) {
 					Err(
 						Skir.RpcError.new(InvalidArgument, "name must not be empty")
 							.with_detail(
-								ServiceSkir.InvalidUserDetail.serializer(),
-								ServiceSkir.InvalidUserDetail.new({
-									field: "name",
-									reason: "must not be empty",
-								}),
+								ServiceSkir.InvalidUserDetail.serializer().to_dense_json(
+									ServiceSkir.InvalidUserDetail.new({
+										field: "name",
+										reason: "must not be empty",
+									}),
+								),
 							),
 					)
 				} else {
@@ -127,11 +129,12 @@ build_rpc_server = ||
 						return Err(
 							Skir.RpcError.new(InvalidArgument, "user_id must be positive")
 								.with_detail(
-									ServiceSkir.InvalidUserDetail.serializer(),
-									ServiceSkir.InvalidUserDetail.new({
-										field: "user_id",
-										reason: "must be greater than 0",
-									}),
+									ServiceSkir.InvalidUserDetail.serializer().to_dense_json(
+										ServiceSkir.InvalidUserDetail.new({
+											field: "user_id",
+											reason: "must be greater than 0",
+										}),
+									),
 								),
 						)
 					}

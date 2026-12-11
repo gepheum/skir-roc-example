@@ -1,8 +1,8 @@
 app [main!] {
 	http: "https://github.com/roc-lang/http/releases/download/1.0.0/6ZUwqYhCS8PU9Mo6MF7oV82ET2o7KYb57CLKDq4cq4sS.tar.zst",
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.4/FkSHBRfa7RTGSmmh2MYSk8NZZgoSVxiLMqx7GfWkR9Hx.tar.zst",
-	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.1/xuTYaqfCse5YprVM7Qde22gJu1xxPQzc4cafU2RqWKd.tar.zst",
+	skir: "https://github.com/gepheum/skir-roc-client/releases/download/v0.1.6/BiMbsGRPyim8WhDfyiwhmDGxt4kqisY8x1ZwDC5eb7Po.tar.zst",
+	skir_rpc: "https://github.com/gepheum/skir-roc-rpc/releases/download/v0.1.2/H3zPcuEuUGsWkupAC8TcgsGpYVrYeVePmVXrppoirBiG.tar.zst",
 }
 
 # Self-contained end-to-end SkirRPC example and `expect` test suite for Roc 0.1.0.
@@ -11,7 +11,7 @@ app [main!] {
 #   - Embedded `Skir.Service` + `Skir.SimpleRpcClient`
 #   - `SkirRpc.RpcServer` + `Skir.SimpleRpcClient` (HTTP/1.1 backward compat)
 #   - `SkirRpc.RpcServer` + `SkirRpc.StreamingRpcClient` across all 4 RPC modes
-#   - Typed error details (`InvalidUserDetail`)
+#   - Error details (`InvalidUserDetail` serialized as JSON in `RpcError.detail`)
 #   - Built-in health checking (`skir.health.Check`, `skir.health.Watch`, `GET /healthz`)
 #   - Server reflection (`?list`) and interactive Skir Studio (`?studio`)
 #
@@ -72,11 +72,12 @@ build_rpc_server = ||
 					Err(
 						Skir.RpcError.new(InvalidArgument, "user_id must be positive")
 							.with_detail(
-								ServiceSkir.InvalidUserDetail.serializer(),
-								ServiceSkir.InvalidUserDetail.new({
-									field: "user_id",
-									reason: "must be greater than 0",
-								}),
+								ServiceSkir.InvalidUserDetail.serializer().to_dense_json(
+									ServiceSkir.InvalidUserDetail.new({
+										field: "user_id",
+										reason: "must be greater than 0",
+									}),
+								),
 							),
 					)
 				} else {
@@ -204,7 +205,7 @@ expect {
 		Err(_) => False
 	}
 
-	# Typed error detail (InvalidUserDetail)
+	# Structured error detail (InvalidUserDetail JSON in RpcError.detail)
 	err_detail_ok = match client.build_unary_request(
 		ServiceSkir.add_user,
 		ServiceSkir.AddUserRequest.new({
@@ -215,8 +216,8 @@ expect {
 		Ok(req) => match client.decode_unary_response(ServiceSkir.add_user, dispatch(req), {}) {
 			Err(e) =>
 				e.code == InvalidArgument
-					and e.get_detail(ServiceSkir.InvalidUserDetail.serializer())
-						== Some(
+					and ServiceSkir.InvalidUserDetail.serializer().from_json(e.detail)
+						== Ok(
 							ServiceSkir.InvalidUserDetail.new({
 								field: "user_id",
 								reason: "must be greater than 0",
